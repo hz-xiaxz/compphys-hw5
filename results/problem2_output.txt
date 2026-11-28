@@ -1,0 +1,41 @@
+particles: 24478, x in [13.135, 87.786], y in [11.477, 87.680]
+
+(a) cloud-in-cell density
+  total charge on grid = -3.921808e-15 C (N q = -3.921808e-15 C)
+  charge on ghost layer = 0.0e+00
+  min rho = -3.8802e-18 C/m^2 = 24.22 e/m^2 at array index (62, 68)
+  direct sparse solve: phi in [-6.8482e-05, 0.0e+00] V
+
+(b) Jacobi relaxation, max |change| < 1e-10 V
+  iterations = 12061  (1.03 s)
+  max |phi - phi_direct| = 2.060e-07 V = 0.30% of max |phi|
+  Jacobi spectral radius cos(pi/101) = 0.999516; measured late-time ratio = 0.999516
+  error estimate delta/(1 - lambda) = 2.07e-07 V
+  target 1e-12: 21579 iterations, max error 2.06e-09 V
+  target 1e-14: 31097 iterations, max error 2.06e-11 V
+
+(c) Gauss-Seidel over-relaxation (Newman omega; omega_SOR = 1 + omega)
+  plain Gauss-Seidel (omega = 0): 6745 iterations
+  golden-ratio search on [0, 0.99], tolerance 1e-3:
+   step      x1        x4      best omega  iterations
+      0  0.000000  0.990000  0.611854    1975
+      1  0.378146  0.990000  0.756293    1211
+      2  0.611854  0.990000  0.845561     762
+      3  0.756293  0.990000  0.900732     479
+      4  0.845561  0.990000  0.934829     275
+      5  0.900732  0.990000  0.955903     270
+      6  0.934829  0.990000  0.955903     270
+      7  0.934829  0.968927  0.947853     225
+      8  0.934829  0.955903  0.942879     214
+      9  0.934829  0.947853  0.942879     214
+     10  0.939804  0.947853  0.942879     214
+     11  0.939804  0.944779  0.941704     208
+     12  0.939804  0.942879  0.941704     208
+     13  0.940978  0.942879  0.942153     205
+     14  0.941704  0.942879  0.942153     205
+     15  0.941704  0.942430  0.942153     205
+  optimal omega = 0.942 +/- 0.0005  (omega_SOR = 1.942), 206 iterations, 17 function evaluations
+  theory for the Dirichlet Laplacian: omega = 2/(1+sin(pi/101)) - 1 = 0.9397, 229 iterations
+  scan of omega in [0.80, 0.99], step 5e-4: minimum 205 iterations at omega = 0.9425; all omega with <= 207: 0.9420..0.9425
+  SOR at omega = 0.942: max |phi - phi_direct| = 1.30e-09 V
+  speed-up over Jacobi: 59x in iterations, 14.2 ms per solve

@@ -1,0 +1,389 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,width=0.95\textwidth}
+\graphicspath{{../figs/}}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+
+\newcommand{\sci}[2]{$#1\times10^{#2}$}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Computational Physics, Homework 5:\\
+Partial differential equations --- a Crank--Nicolson wave packet and the
+potential of a charge distribution by relaxation}
+\author{Xuanzhe Xia \\ \texttt{xx2720@nyu.edu} \\[4pt]
+\small Code: \url{https://github.com/hz-xiaxz/compphys-hw5}}
+\date{November 28, 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+
+In the first part (Newman, Exercise~9.8) I solved the time-dependent
+Schr\"odinger equation for an electron in a box of length 10\,nm with the
+Crank--Nicolson method. The electron starts as a Gaussian wave packet of width
+$\sigma=0.1$\,nm and wavenumber $\kappa=5\times10^{10}$\,m$^{-1}$, which is a
+95\,eV electron. Each time step of $10^{-18}$\,s solves a tridiagonal system.
+The method is unitary, and the norm stays equal to 1 to \sci{8}{-13} over
+5000 steps. The packet moves to the right, spreads, and reflects from the wall
+after 0.89\,fs. Near the wall the incoming and reflected waves interfere and
+form standing-wave fringes. The packet then crosses the box again, by now
+several nanometres wide, and after a few fs it fills most of the box. On the
+prescribed grid ($\kappa a=0.5$) the packet moves at $5.50\times10^6$\,m/s,
+5\% slower than the continuum value $\hbar\kappa/M$, and it spreads 15\%
+more slowly than a free Gaussian. Both deviations come from discretisation.
+The dispersion relation of the Crank--Nicolson difference scheme predicts both
+to within 0.5\%.
+
+In the second part I computed the potential of 24\,478 electrons in a
+grounded $100\times100$ box. I assigned the charges to a $100\times100$ grid
+with the cloud-in-cell scheme. They form a ring of radius $\approx20$ around
+the centre of the box. The potential is a single well, $-68.5\,\mu$V deep at
+the centre, flat inside the ring. Jacobi relaxation with the stopping rule
+$\max|\Delta\phi|<10^{-10}$\,V takes \textbf{12\,061 iterations}. The true
+error at that point is still $2\times10^{-7}$\,V (0.3\%), because the
+slowest mode decays by only a factor $\cos(\pi/101)=0.99952$ per iteration.
+Gauss--Seidel with over-relaxation converges in \textbf{205 iterations} at
+the optimal parameter $\boldsymbol{\omega=0.942}$ (Newman's convention, which
+is $1.942$ in the usual SOR convention), 59 times fewer than Jacobi. I found
+$\omega$ with a golden-ratio search on the number of iterations in 15 steps.
+A brute-force scan confirms the minimum, which lies close to the theoretical
+value $2/(1+\sin\frac{\pi}{101})-1=0.9397$.
+
+\section*{Methods}
+
+\subsection*{Problem 1: the Schr\"odinger equation by Crank--Nicolson
+(Exercise 9.8)}
+
+The one-dimensional Schr\"odinger equation in a box with infinite walls is
+\begin{equation}
+-\frac{\hbar^2}{2M}\frac{\partial^2\psi}{\partial x^2}
+ = i\hbar\frac{\partial\psi}{\partial t},\qquad
+ \psi(0,t)=\psi(L,t)=0 .
+\end{equation}
+I used the values of the exercise: $M=9.109\times10^{-31}$\,kg,
+$L=10^{-8}$\,m, $N=1000$ slices of width $a=L/N=10^{-11}$\,m and a time step
+$h=10^{-18}$\,s. The initial state is
+\begin{equation}
+\psi(x,0)=\exp\!\left[-\frac{(x-x_0)^2}{2\sigma^2}\right]e^{i\kappa x},
+\qquad x_0=\tfrac L2,\ \sigma=10^{-10}\,\text{m},\
+\kappa=5\times10^{10}\,\text{m}^{-1},
+\end{equation}
+normalised so that $\sum_n|\psi_n|^2a=1$. Replacing the second derivative by
+the three-point difference and averaging the forward and backward Euler steps
+gives the Crank--Nicolson equations $\mathbf A\boldsymbol\psi(t+h) =
+\mathbf B\boldsymbol\psi(t)$ for the $N-1$ interior points. Both matrices are
+symmetric and tridiagonal, with
+\begin{equation}
+a_1 = 1+h\frac{i\hbar}{2Ma^2},\quad a_2=-h\frac{i\hbar}{4Ma^2},\qquad
+b_1 = 1-h\frac{i\hbar}{2Ma^2},\quad b_2=h\frac{i\hbar}{4Ma^2}
+\end{equation}
+on the diagonal and next to it. Here $a_1=1+0.5789i$ and $a_2=-0.2894i$.
+\textbf{(a)} One step is the product $\mathbf v=\mathbf B\boldsymbol\psi$, which
+needs only the two neighbours of each point, followed by the solution of the
+tridiagonal system $\mathbf A\boldsymbol\psi(t+h)=\mathbf v$. I used the banded
+solver \code{scipy.linalg.solve\_banded}, Gaussian elimination restricted to
+the three diagonals, which costs $O(N)$. After the first step the residual
+$|\mathbf A\boldsymbol\psi(h)-\mathbf B\boldsymbol\psi(0)|$ is
+\sci{3}{-11} for $|\psi|\sim7.5\times10^4$\,m$^{-1/2}$, that is, round-off.
+\textbf{(b)} I repeated the step 5000 times, to $t=5$\,fs, kept every tenth
+state, and made the animation \path{figs/problem1_animation.gif} together with
+the figures below.
+
+\paragraph{Checks.} Since $\mathbf B=\mathbf A^*$, the update
+$\mathbf A^{-1}\mathbf A^*$ is unitary, so $\int|\psi|^2dx$ must be conserved;
+I monitored it at every stored step. I also compared the mean position and the
+width with the predictions of the difference scheme. A plane wave $e^{ikx}$ on
+the grid has the frequency
+$\omega_d(k)=\hbar(1-\cos ka)/(Ma^2)$ instead of $\hbar k^2/2M$. Crank--Nicolson
+then advances its phase per step by $2\arctan(h\omega_d/2)$ instead of
+$h\omega_d$. So the scheme propagates waves with the dispersion relation
+\begin{equation}
+\omega_{\rm CN}(k) = \frac2h\arctan\!\left[\frac{h\hbar}{2Ma^2}(1-\cos ka)\right].
+\end{equation}
+Its slope at $\kappa$ is the group velocity of the packet, and its curvature
+sets the spreading. For a Gaussian the width (standard deviation of
+$|\psi|^2$) grows as
+$\Delta x(t)=\frac{\sigma}{\sqrt2}\sqrt{1+(\omega''t/\sigma^2)^2}$, where
+$\omega''=\hbar/M$ for a free particle.
+
+\subsection*{Problem 2: the potential of a set of charges by relaxation}
+
+\paragraph{Set-up.} The file \code{particles.dat} lists 24\,478 positions in
+$[0,100]^2$, each of an electron, $q=-e$. As in Newman's Example~9.2, the box
+is grounded on all four sides and I solved the two-dimensional Poisson equation
+\begin{equation}
+\nabla^2\phi=-\frac{\rho}{\epsilon_0}
+\end{equation}
+in SI units, taking the coordinates in metres. So $\rho$ is a charge per unit
+area (C\,m$^{-2}$) on a grid of spacing $a=1$\,m. The grid has $M=100$ cells
+per side, and cell $(i,j)$ is centred at $(i+\frac12,j+\frac12)$. It is
+surrounded by one layer of ghost cells held at $\phi=0$, which are the grounded
+walls. The array is therefore $102\times102$, and the walls sit at $-\frac12$
+and $100\frac12$, one spacing outside the outermost cell centres. All the
+particles lie in $[11.5, 87.8]$, so none of them puts charge on the ghost
+layer.
+
+\paragraph{(a) Cloud in cell.} Each particle is treated as a uniform square of
+side $a$ centred on it, and its charge is shared among the four nearest cells
+in proportion to their overlap with the square. For a particle at $x$, with
+$f=x/a-\frac12$, $i=\lfloor f\rfloor$ and $d=f-i$, cells $i$ and $i+1$ get
+weights $1-d$ and $d$ in $x$, and the same in $y$. The density is the
+deposited charge divided by $a^2$. The scheme conserves the total charge
+exactly, $-3.9218\times10^{-15}$\,C, and smooths the shot noise of the
+particles over one cell.
+
+\paragraph{(b) Jacobi relaxation.} The five-point Laplacian gives
+\begin{equation}
+\phi'_{i,j}=\tfrac14\left(\phi_{i+1,j}+\phi_{i-1,j}+\phi_{i,j+1}+\phi_{i,j-1}\right)
++\frac{a^2}{4\epsilon_0}\rho_{i,j}, \label{eq:jacobi}
+\end{equation}
+applied to every cell at once from $\phi=0$, as in Newman's Example~9.2. The
+iteration stops when $\max_{i,j}|\phi'_{i,j}-\phi_{i,j}|<10^{-10}$\,V. To
+measure the actual error, I also solved the same finite-difference equations
+directly with a sparse LU factorisation (\code{scipy.sparse.linalg.spsolve}).
+
+\paragraph{(c) Gauss--Seidel with over-relaxation.} Sweeping through the
+cells in order and using new values as soon as they are available, with
+Newman's over-relaxation,
+\begin{equation}
+\phi_{i,j}\leftarrow(1+\omega)\left[\tfrac14\left(\phi_{i+1,j}+\phi_{i-1,j}
++\phi_{i,j+1}+\phi_{i,j-1}\right)+\frac{a^2}{4\epsilon_0}\rho_{i,j}\right]
+-\omega\,\phi_{i,j},
+\end{equation}
+with the same stopping rule. Newman's $\omega$ is the textbook SOR parameter
+minus one, so $\omega=0$ is plain Gauss--Seidel and the method diverges for
+$\omega\ge1$. The sweep is compiled with \code{numba}, and one solve near the
+optimum takes 15\,ms. The number of iterations $n(\omega)$ is the function to
+minimise. I used the golden-ratio search of Newman Sec.~6.4 on $[0,0.99]$. The
+two interior points divide the bracket in the golden ratio; the bracket keeps
+the side of the interior point with the smaller $n$, and so shrinks by
+$1/\phi=0.618$ per step with one new evaluation. The search stops when the
+bracket is narrower than 0.001, and the answer is its midpoint. Ties
+($n(x_2)=n(x_3)$) keep the left part. Because $n(\omega)$ is an integer and
+not smooth, I checked the result against a scan of $n$ on a grid of step
+$5\times10^{-4}$ in $[0.80,0.99]$.
+
+\section*{Results}
+
+\subsection*{Problem 1}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.86\textwidth]{problem1_snapshots.png}
+\caption{Real part (blue) and modulus (grey) of the wave function at eight
+times. The packet moves to the right, reflects from the wall at $x=10$\,nm
+($t\approx0.9$\,fs, with interference fringes), crosses the box again, and
+spreads to fill it. At $t=0.5$\,fs the oscillations are visibly shorter at the
+front of the packet than at its back.}
+\label{fig:snap}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{problem1_spacetime.png}
+\caption{Left: $|\psi(x,t)|^2$ for the 5000 steps, with the mean position
+$\langle x\rangle$ (cyan). Right: $\langle x\rangle$ and the width $\Delta x$
+in units of $L$. The dashed and dash-dotted lines are the Crank--Nicolson
+predictions for the free motion before the first reflection, and the dotted
+line is the continuum free-particle spreading. The grey line marks
+$L/\sqrt{12}$, the width of a uniform distribution.}
+\label{fig:st}
+\end{figure}
+
+Figures~\ref{fig:snap} and~\ref{fig:st} and the animation show the evolution.
+The electron has energy $\hbar^2\kappa^2/2M=95$\,eV and the packet moves to
+the right at about $5.5\times10^6$\,m/s. At the same time it spreads, because
+its momentum components travel at different speeds. The faster, short-wavelength
+components move to the front, so at $t=0.5$\,fs the oscillations of
+$\mathrm{Re}\,\psi$ are visibly shorter at the leading edge (a chirp).
+$\langle x\rangle$ reaches $0.95L$ at $t=0.89$\,fs, when the front of the
+packet has already reflected from the wall. Near the wall the incoming and
+reflected waves overlap and form a standing wave. In
+Fig.~\ref{fig:snap} at 0.8\,fs, $|\psi|$ oscillates with period
+$\pi/\kappa=0.063$\,nm. The infinite wall reflects the whole packet, which now
+moves to the left at the same speed and keeps spreading. It reaches the left
+wall at $t\approx2.7$\,fs and returns, but by then it is several nanometres
+wide. $\langle x\rangle$ performs a damped oscillation and $\Delta x$ rises
+towards $L/\sqrt{12}$: the probability spreads over the whole box. (The
+energy levels in a box are $\propto n^2$, so the packet would eventually
+re-form, at the revival time $4ML^2/\pi\hbar\approx1$\,ps, far beyond this
+run.)
+
+\paragraph{Accuracy.} The norm stays at 1 to \sci{7.5}{-13} over 5000 steps,
+which is accumulated round-off, as expected for a unitary scheme. Before the
+first reflection the mean position moves at $5.504\times10^6$\,m/s. This is
+4.9\% below the continuum group velocity $\hbar\kappa/M=5.789\times10^6$\,m/s,
+but only 0.09\% below the Crank--Nicolson prediction $5.509\times10^6$\,m/s.
+That prediction is the slope of $\omega_{\rm CN}$ at $\kappa$, averaged over
+the momentum distribution of the packet. Almost all of the lag comes from the
+spatial difference, which turns $\hbar k/M$ into
+$\hbar\sin(ka)/(Ma)$, a factor $\sin(0.5)/0.5=0.959$. The time stepping
+(phase error $\propto(h\omega)^2$, with $E h/\hbar=0.145$) contributes another
+0.5\%. Likewise, the packet spreads more slowly than a free Gaussian: at
+$t=0.6$\,fs its width is 0.424\,nm against 0.496\,nm for a free particle.
+It agrees to 0.4\% with the width obtained from the curvature of
+$\omega_{\rm CN}$, which is 15\% smaller than $\hbar/M$ (mostly the factor
+$\cos\kappa a=0.88$). So the evolution is a stable and correct solution of the
+difference equations, but with $N=1000$ ($\kappa a=0.5$) it is only accurate
+to about 5\% in the velocity and 15\% in the spreading rate. A grid with
+$\kappa a\lesssim0.1$ (and a correspondingly shorter $h$) would be needed for
+1\% accuracy.
+
+\subsection*{Problem 2(a): charge density}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{problem2a_density.png}
+\caption{Cloud-in-cell density of the electrons, $-\rho/e$, on the
+$100\times100$ grid, on a linear (left) and logarithmic (right) scale. White
+cells on the right contain no charge.}
+\label{fig:rho}
+\end{figure}
+
+Figure~\ref{fig:rho} shows the density. The electrons form a ring around the
+centre of the box, $(49.9, 50.0)$. The azimuthally averaged density peaks at
+a radius of about 20 (15 electrons per unit area, up to 24 in single cells)
+and falls to half of that at radii 13 and 27. The middle is almost empty
+(1\% of the particles lie within $r=10$), and beyond $r\approx33$ there are
+only a few scattered particles (another 1\%). The cell-to-cell scatter in the ring is the shot noise of a few
+to 24 particles per cell.
+
+\subsection*{Problem 2(b): Jacobi relaxation}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{problem2b_potential.png}
+\caption{Left: potential from Jacobi relaxation, with contours every
+$8\,\mu$V. Right: the largest change per iteration (blue) falls
+exponentially and reaches the target $10^{-10}$\,V after 12\,061
+iterations, but the actual error at that point (red dot, from a direct
+solve) is $2\times10^{-7}$\,V.}
+\label{fig:phi}
+\end{figure}
+
+The Jacobi iteration meets the stopping rule after \textbf{12\,061
+iterations} (1.4\,s with NumPy). Figure~\ref{fig:phi} shows the potential. The
+charge is negative, so $\phi\le0$, with a single well of depth $-68.5\,\mu$V.
+Inside the ring the well is flat, as for a ring of charge, which produces
+almost no field inside it. Outside the ring $\phi$ rises to zero at the
+grounded walls, and the equipotentials change from circles near the ring to
+the square shape of the box near the walls.
+
+The stopping rule is much looser than it looks. After the first few hundred
+iterations the change per iteration decays as $\lambda^n$, with
+$\lambda=0.999516$, which equals $\cos(\pi/101)$, the spectral radius of
+Jacobi iteration on this grid. For such a slowly decaying error, the
+remaining error is about $\Delta\phi/(1-\lambda) = 2.07\times10^{-7}$\,V when the
+change is $\Delta\phi=10^{-10}$\,V. The direct solve gives a true maximum
+error of $2.06\times10^{-7}$\,V, 0.3\% of the depth of the well. An error of
+$2\times10^{-9}$\,V needs a target of $10^{-12}$ (21\,579 iterations) and
+$2\times10^{-11}$\,V needs $10^{-14}$ (31\,097 iterations).
+
+\subsection*{Problem 2(c): over-relaxation and the optimal $\omega$}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{problem2c_omega.png}
+\caption{Left: the golden-ratio search. The shaded band is the bracket
+$[x_1,x_4]$ and the points are the best estimate after each step; the dotted
+line is the theoretical optimum for the Laplacian. Right: the number of
+iterations to converge as a function of $\omega$ from a scan (grey), and the
+points evaluated by the search (red). The inset zooms in on
+$0.90\le\omega\le0.99$.}
+\label{fig:omega}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{rcccc}
+\toprule
+step & $x_1$ & $x_4$ & best $\omega$ & iterations \\
+\midrule
+0 & 0.000000 & 0.990000 & 0.611854 & 1975 \\
+1 & 0.378146 & 0.990000 & 0.756293 & 1211 \\
+2 & 0.611854 & 0.990000 & 0.845561 & 762 \\
+3 & 0.756293 & 0.990000 & 0.900732 & 479 \\
+4 & 0.845561 & 0.990000 & 0.934829 & 275 \\
+5 & 0.900732 & 0.990000 & 0.955903 & 270 \\
+7 & 0.934829 & 0.968927 & 0.947853 & 225 \\
+8 & 0.934829 & 0.955903 & 0.942879 & 214 \\
+11 & 0.939804 & 0.944779 & 0.941704 & 208 \\
+13 & 0.940978 & 0.942879 & 0.942153 & 205 \\
+15 & 0.941704 & 0.942430 & 0.942153 & 205 \\
+\bottomrule
+\end{tabular}
+\caption{Steps of the golden-ratio search (steps that only shrink the bracket
+are omitted; the full list is in \texttt{results/problem2\_output.txt}).}
+\label{tab:golden}
+\end{table}
+
+Plain Gauss--Seidel ($\omega=0$) needs 6745 iterations, about half as many as
+Jacobi. Over-relaxation lowers the count steeply as $\omega\to1$, up to a sharp
+minimum, beyond which the count rises again and becomes irregular
+(Fig.~\ref{fig:omega}, right). For $\omega$ above the optimum the error modes
+of SOR all decay at the same rate $\omega$ but oscillate, so the maximum
+change can fall below the target a few iterations earlier or later.
+
+Table~\ref{tab:golden} and Fig.~\ref{fig:omega} (left) show the golden-ratio
+search. It needs 15 steps (17 evaluations) to shrink the bracket from 0.99 to
+below 0.001 and ends with the bracket $[0.94170,0.94243]$. The result is
+\begin{equation}
+\omega_{\rm opt}=0.942\pm0.0005\quad(\omega_{\rm SOR}=1.942),
+\qquad n=205\text{ iterations}.
+\end{equation}
+The scan gives the same answer: its minimum is 205 iterations at
+$\omega=0.9425$, and only $\omega\in[0.9420,0.9425]$ gets within two
+iterations of it, so the search found the global minimum. Since $n(\omega)$ is
+an integer with plateaus, a precision of 0.001 is about the limit of what
+this objective can resolve. For the Dirichlet Laplacian on a grid with 101
+intervals per side, SOR theory gives
+$\omega_{\rm SOR}=2/[1+\sin(\pi/101)]$, or $\omega=0.9397$ in Newman's
+convention, which needs 229 iterations here. The measured optimum is slightly
+higher, because the iteration count depends on the source and on the finite
+tolerance, not only on the asymptotic convergence rate that the theory
+optimises.
+
+At the optimum, SOR is 59 times faster than Jacobi in iterations. It is also
+more accurate: its error at the stopping point is $1.3\times10^{-9}$\,V,
+against $2\times10^{-7}$\,V for Jacobi. Its slowest mode decays by a factor
+$\approx0.94$ per sweep, so a change of $10^{-10}$ leaves an error of only
+about $10^{-9}$.
+
+\section*{Code}
+
+All code, the figures and the numerical outputs are in a GitHub repository:
+\begin{center}
+\url{https://github.com/hz-xiaxz/compphys-hw5}
+\end{center}
+The scripts are plain Python (NumPy, SciPy, Numba, Matplotlib, SciencePlots)
+managed with \code{uv}:
+\begin{itemize}
+\item \code{problem1.py}: Crank--Nicolson solution of Exercise~9.8, the
+checks against the discrete dispersion relation,
+\path{figs/problem1_snapshots.png}, \path{problem1_spacetime.png} and the
+animation \path{problem1_animation.gif}.
+\item \code{problem2.py}: cloud-in-cell assignment, Jacobi relaxation, the
+direct sparse solve, Gauss--Seidel over-relaxation (compiled with Numba), the
+golden-ratio search for $\omega$, and \path{figs/problem2a_density.png},
+\path{problem2b_potential.png} and \path{problem2c_omega.png}.
+\item \code{plotstyle.py}: shared figure style. \code{results/} holds the
+printed output of each script, and \code{writeup/} holds the source of this
+document.
+\end{itemize}
+Running \code{uv sync} followed by \code{uv run python problemN.py} reproduces
+every figure and number quoted here. Each script takes 1--2 minutes.
+
+\end{document}

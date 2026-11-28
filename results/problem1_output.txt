@@ -1,0 +1,21 @@
+a = 1.0e-11 m, h = 1e-18 s, kappa a = 0.500
+A: a1 = 1.000000+0.578863j, a2 = -0.000000-0.289431j
+B: b1 = 1.000000-0.578863j, b2 = 0.000000+0.289431j
+E = hbar^2 kappa^2/2M = 1.526e-17 J = 95.3 eV, E h / hbar = 0.145
+group velocity: continuum hbar kappa/M = 5.7886e+06 m/s, finite-difference hbar sin(kappa a)/(M a) = 5.5504e+06 m/s
+Crank-Nicolson dispersion: v_g = 5.5227e+06 m/s, averaged over the packet 5.5089e+06 m/s; d2w/dk2 = 9.8931e-05 vs hbar/M = 1.1577e-04
+time to reach the wall (L/2)/v = 9.008e-16 s = 901 steps
+
+(a) one Crank-Nicolson step
+  max |A psi(h) - B psi(0)| = 2.9e-11
+  norm before / after = 1.000000000000000 / 1.000000000000000
+  max |psi(h) - psi(0)| = 1.098e+04 (max |psi(0)| = 7.511e+04)
+
+(b) 5000 steps, t = 0 .. 5.0e-15 s
+  norm drift max |N(t) - 1| = 7.5e-13
+  <x> velocity for t < 6e-16 s: 5.5038e+06 m/s (-0.09% vs CN prediction, -4.92% vs continuum)
+  t = 1.0e-16 s: width sd = 9.925e-11 m, free-particle formula 1.082e-10 m, with the CN curvature 9.947e-11 m
+  t = 3.0e-16 s: width sd = 2.206e-10 m, free-particle formula 2.556e-10 m, with the CN curvature 2.215e-10 m
+  t = 6.0e-16 s: width sd = 4.238e-10 m, free-particle formula 4.962e-10 m, with the CN curvature 4.256e-10 m
+  <x> first peaks at t = 8.90e-16 s, <x> = 0.950 L
+  at the end: <x> = 0.651 L, sd = 0.241 L (uniform box: 0.289 L)
